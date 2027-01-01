@@ -31,7 +31,7 @@ from my_envs.striker_env import StrikerRLEnv, ACTION_SET
 # Config
 # ──────────────────────────────────────────────────────────────────────────────
 
-CKPT_PATH   = "full_pureIQ_best.pt"
+CKPT_PATH   = "full_pureIQ_2.pt"
 N_EPISODES  = 100
 
 
@@ -87,7 +87,8 @@ def evaluate():
     # ── environment ───────────────────────────────────────────────────
     # discrete=True so the env accepts integer action indices directly,
     # consistent with how actions are resolved during training
-    env = StrikerRLEnv(discrete=True)
+    # obs_version comes from the checkpoint; older checkpoints are v1
+    env = StrikerRLEnv(discrete=True, obs_version=ckpt.get("obs_version", 1))
 
     # ── per-episode trackers ──────────────────────────────────────────
     ep_rewards          = []

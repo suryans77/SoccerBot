@@ -1,0 +1,32 @@
+============================================================
+SAC from scratch  -  obs_version=2  reward_version=1  ball=True  seed=1  torch_threads=2
+============================================================
+[ 25,000/300,000]  fps=47  train_eps=102  train_goal_rate(last 50)=20%  | EVAL goals=7/30 (23%)  fail=5  timeout=18  avg_R=97.1
+   >>> NEW BEST: 7/30 goals -> sac_ball_v2_r1_s1_best.zip <<<
+[ 50,000/300,000]  fps=43  train_eps=206  train_goal_rate(last 50)=4%  | EVAL goals=0/30 (0%)  fail=2  timeout=28  avg_R=62.6
+[ 75,000/300,000]  fps=42  train_eps=308  train_goal_rate(last 50)=4%  | EVAL goals=3/30 (10%)  fail=1  timeout=26  avg_R=84.3
+[100,000/300,000]  fps=41  train_eps=416  train_goal_rate(last 50)=46%  | EVAL goals=0/30 (0%)  fail=1  timeout=29  avg_R=81.9
+[125,000/300,000]  fps=41  train_eps=522  train_goal_rate(last 50)=32%  | EVAL goals=10/30 (33%)  fail=0  timeout=20  avg_R=149.3
+   >>> NEW BEST: 10/30 goals -> sac_ball_v2_r1_s1_best.zip <<<
+[150,000/300,000]  fps=41  train_eps=633  train_goal_rate(last 50)=64%  | EVAL goals=16/30 (53%)  fail=0  timeout=14  avg_R=177.4
+   >>> NEW BEST: 16/30 goals -> sac_ball_v2_r1_s1_best.zip <<<
+[175,000/300,000]  fps=41  train_eps=749  train_goal_rate(last 50)=78%  | EVAL goals=11/30 (37%)  fail=1  timeout=18  avg_R=130.0
+[200,000/300,000]  fps=41  train_eps=864  train_goal_rate(last 50)=52%  | EVAL goals=17/30 (57%)  fail=1  timeout=12  avg_R=190.6
+   >>> NEW BEST: 17/30 goals -> sac_ball_v2_r1_s1_best.zip <<<
+[225,000/300,000]  fps=41  train_eps=979  train_goal_rate(last 50)=50%  | EVAL goals=16/30 (53%)  fail=0  timeout=14  avg_R=163.3
+[250,000/300,000]  fps=41  train_eps=1097  train_goal_rate(last 50)=58%  | EVAL goals=24/30 (80%)  fail=0  timeout=6  avg_R=229.0
+   >>> NEW BEST: 24/30 goals -> sac_ball_v2_r1_s1_best.zip <<<
+[275,000/300,000]  fps=41  train_eps=1215  train_goal_rate(last 50)=66%  | EVAL goals=19/30 (63%)  fail=0  timeout=11  avg_R=181.3
+[300,000/300,000]  fps=41  train_eps=1341  train_goal_rate(last 50)=80%  | EVAL goals=18/30 (60%)  fail=0  timeout=12  avg_R=177.9
+
+--- SAVED last -> sac_ball_v2_r1_s1.zip
+--- SAVED best -> sac_ball_v2_r1_s1_best.zip  {'goals': 24, 'fails': 0, 'timeouts': 6, 'episodes': 30, 'goal_rate': 0.8, 'avg_reward': np.float64(229.0170625236061), 'step': 250000}
+
+============================================================
+SAC TEST  -  obs_v2  reward_v1  seed=1  (100 episodes)
+============================================================
+  Success rate :  71.0%  (71/100)
+  Failure rate :   0.0%  (0/100)
+  Timeout rate :  29.0%  (29/100)
+  Avg reward   : 207.25
+CSV (appended to sac_ball_results.csv): 2,1,1,71.0,0.0,29.0,207.25,250000

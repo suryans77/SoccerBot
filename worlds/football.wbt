@@ -1,4 +1,4 @@
-#VRML_SIM R2025a utf8
+#VRML_SIM R2027a utf8
 
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/RectangleArena.proto"
 EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/appearances/protos/BrushedAluminium.proto"
@@ -225,7 +225,7 @@ DEF Striker Robot {
         }
       ]
       endPoint DEF EPUCK_LEFT_WHEEL Solid {
-        translation 0 0.026000000000018487 0.02
+        translation 0 0.026000000000018342 0.02
         rotation 0 1 0 4.261669389317113
         children [
           DEF EPUCK_WHEEL Pose {
@@ -358,8 +358,6 @@ DEF Striker Robot {
           density -1
           mass 0.05
         }
-        linearVelocity -0.00016791475716400325 -3.0079495093793038e-05 1.2182907127843013e-10
-        angularVelocity 0.0015039649924895747 -0.008395683361277766 -2.8468954349302676e-10
       }
     }
     HingeJoint {
@@ -393,8 +391,6 @@ DEF Striker Robot {
         name "right wheel"
         boundingObject USE EPUCK_WHEEL_BOUNDING_OBJECT
         physics USE EPUCK_WHEEL_PHYSICS
-        linearVelocity -0.00016791475748075766 -3.0079495153105388e-05 1.2177769903351944e-10
-        angularVelocity 0.0015039649923715892 -0.00839568336131019 2.8725305134403414e-10
       }
     }
     DEF BATTERY_CONNECTOR Pose {
@@ -1399,12 +1395,10 @@ DEF Striker Robot {
     damping Damping {
     }
   }
-  controller "record_expert"
+  controller "play_SAC"
   supervisor TRUE
   cpuConsumption 1.11
   remoteControl "e-puck_bluetooth"
-  linearVelocity -4.190549603636624e-05 -7.506762263195705e-06 8.274243280591324e-08
-  angularVelocity 0.0015012825771123996 -0.008380709136712001 1.2800196756288227e-12
 }
 DEF defender2 Robot {
   translation 1.3301244422951553 0.44773178297090843 -5.978211900195627e-05
@@ -1432,7 +1426,7 @@ DEF defender2 Robot {
         }
       ]
       endPoint DEF EPUCK_LEFT_WHEEL Solid {
-        translation 0 0.025999999999984733 0.02
+        translation 0 0.025999999999984345 0.02
         rotation 0 -1 0 4.813357231843145
         children [
           DEF EPUCK_WHEEL Pose {
@@ -1565,8 +1559,6 @@ DEF defender2 Robot {
           density -1
           mass 0.05
         }
-        linearVelocity 0.055100532921659444 -0.35559177056637614 -2.440497456757458e-08
-        angularVelocity 17.779443264310316 2.7549584365880873 0.006661555945877153
       }
     }
     HingeJoint {
@@ -1587,7 +1579,7 @@ DEF defender2 Robot {
         }
       ]
       endPoint DEF EPUCK_RIGHT_WHEEL Solid {
-        translation 0 -0.02599999999998258 0.02
+        translation 0 -0.025999999999982176 0.02
         rotation 0 -1 0 3.166018149646561
         children [
           Pose {
@@ -1600,8 +1592,6 @@ DEF defender2 Robot {
         name "right wheel"
         boundingObject USE EPUCK_WHEEL_BOUNDING_OBJECT
         physics USE EPUCK_WHEEL_PHYSICS
-        linearVelocity 0.05514895186368133 -0.35591589277916635 2.2537320828599043e-08
-        angularVelocity 17.7959584751596 2.7575176383109046 0.006661470098059303
       }
     }
     DEF BATTERY_CONNECTOR Pose {
@@ -2610,8 +2600,6 @@ DEF defender2 Robot {
   supervisor TRUE
   cpuConsumption 1.11
   remoteControl "e-puck_bluetooth"
-  linearVelocity 0.055026190066119814 -0.3551197165251157 1.2852674576086818e-09
-  angularVelocity -2.7802241489688946e-05 2.559280410894516e-05 0.006256798135597617
 }
 DEF defender1 Robot {
   translation 0.19831788842722972 -0.23597514439911418 -5.9781998021818904e-05
@@ -2639,7 +2627,7 @@ DEF defender1 Robot {
         }
       ]
       endPoint DEF EPUCK_LEFT_WHEEL Solid {
-        translation 0 0.025999999999998403 0.02
+        translation 0 0.025999999999998035 0.02
         rotation 0 1 0 5.454819086898381
         children [
           DEF EPUCK_WHEEL Pose {
@@ -2772,8 +2760,6 @@ DEF defender1 Robot {
           density -1
           mass 0.05
         }
-        linearVelocity -0.28990354682097397 0.21360921831841967 1.4121576305455274e-08
-        angularVelocity -10.680500871830066 -14.495212492074085 -0.004142933114971093
       }
     }
     HingeJoint {
@@ -2794,7 +2780,7 @@ DEF defender1 Robot {
         }
       ]
       endPoint DEF EPUCK_RIGHT_WHEEL Solid {
-        translation 0 -0.02599999999999936 0.02
+        translation 0 -0.025999999999999152 0.02
         rotation 0 1 0 0.3664352456849129
         children [
           Pose {
@@ -2807,8 +2793,6 @@ DEF defender1 Robot {
         name "right wheel"
         boundingObject USE EPUCK_WHEEL_BOUNDING_OBJECT
         physics USE EPUCK_WHEEL_PHYSICS
-        linearVelocity -0.2897394728069136 0.2134888725445002 -1.5275277120561394e-08
-        angularVelocity -10.674409734791567 -14.486946357335142 -0.004143351851501115
       }
     }
     DEF BATTERY_CONNECTOR Pose {
@@ -3817,6 +3801,4 @@ DEF defender1 Robot {
   supervisor TRUE
   cpuConsumption 1.11
   remoteControl "e-puck_bluetooth"
-  linearVelocity -0.28930490444293944 0.21316814640002563 5.220661045939423e-10
-  angularVelocity -6.538553009459543e-06 2.4285110953415328e-05 -0.0038945547753414657
 }

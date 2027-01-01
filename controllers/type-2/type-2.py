@@ -16,6 +16,10 @@ left_motor.setPosition(float('inf'))
 right_motor.setPosition(float('inf'))
 
 striker_node = robot.getFromDef("Striker")
+ball_node    = robot.getFromDef("Ball")     # None in the ball-less world
+
+# What this defender plays against: the ball if there is one, else the striker
+threat_node  = ball_node if ball_node is not None else striker_node
 
 # --- GAME PARAMETERS ---
 MY_GOAL_CENTER = [2.0, 0.0]
@@ -37,32 +41,31 @@ base_speed_curr = 0.0
 turn_curr = 0.0
 
 while robot.step(timestep) != -1:
-    if striker_node is None:
+    if threat_node is None:
         continue
 
     # ── Sensor data ───────────────────────────────────────────────────
     curr_pos    = gps.getValues()
-    striker_pos = striker_node.getPosition()
-    striker_compass = striker_node.getOrientation()
+    threat_pos = threat_node.getPosition()
     compass_val = compass.getValues()
     my_heading  = math.atan2(compass_val[0], compass_val[1])
 
-    fx = striker_compass[0]   # r00
-    fy = striker_compass[3]   # r10
-
-    striker_pos[0] += 0.1 * fx
-    striker_pos[1] += 0.1 * fy
+    # No ball: aim 0.1 m ahead of the striker, where the ball would be
+    if ball_node is None:
+        striker_rot = striker_node.getOrientation()
+        threat_pos[0] += 0.1 * striker_rot[0]   # r00
+        threat_pos[1] += 0.1 * striker_rot[3]   # r10
 
     # ── STRATEGY: compute ideal blocking spot (unchanged from original) ─
-    vec_x = striker_pos[0] - MY_GOAL_CENTER[0]
-    vec_y = striker_pos[1] - MY_GOAL_CENTER[1]
-    dist_goal_to_striker = math.hypot(vec_x, vec_y)
+    vec_x = threat_pos[0] - MY_GOAL_CENTER[0]
+    vec_y = threat_pos[1] - MY_GOAL_CENTER[1]
+    dist_goal_to_threat = math.hypot(vec_x, vec_y)
 
-    if dist_goal_to_striker < 0.001:
+    if dist_goal_to_threat < 0.001:
         unit_x, unit_y = 1.0, 0.0
     else:
-        unit_x = vec_x / dist_goal_to_striker
-        unit_y = vec_y / dist_goal_to_striker
+        unit_x = vec_x / dist_goal_to_threat
+        unit_y = vec_y / dist_goal_to_threat
 
     target_x = MY_GOAL_CENTER[0] + (unit_x * DEFENSE_RADIUS)
     target_y = MY_GOAL_CENTER[1] + (unit_y * DEFENSE_RADIUS)
@@ -73,15 +76,15 @@ while robot.step(timestep) != -1:
     dist_to_target = math.hypot(dx, dy)
 
     angle_to_spot    = math.atan2(dy, dx)
-    angle_to_striker = math.atan2(
-        striker_pos[1] - curr_pos[1],
-        striker_pos[0] - curr_pos[0],
+    angle_to_threat = math.atan2(
+        threat_pos[1] - curr_pos[1],
+        threat_pos[0] - curr_pos[0],
     )
 
     if dist_to_target < 0.05:
-        # Stay in position, just face striker
+        # Stay in position, just face the threat
         base_speed = 0.0
-        target_angle = angle_to_striker
+        target_angle = angle_to_threat
 
     else:
         # Drive toward blocking spot

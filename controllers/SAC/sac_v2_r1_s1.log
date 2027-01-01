@@ -1,0 +1,37 @@
+============================================================
+SAC from scratch  -  obs_version=2  reward_version=1  seed=1  torch_threads=2
+============================================================
+[ 25,000/300,000]  fps=32  train_eps=100  train_goal_rate(last 50)=0%  | EVAL goals=0/30 (0%)  fail=0  timeout=30  avg_R=-2.7
+   >>> NEW BEST: 0/30 goals -> sac_v2_r1_s1_best.zip <<<
+[ 50,000/300,000]  fps=29  train_eps=200  train_goal_rate(last 50)=0%  | EVAL goals=0/30 (0%)  fail=0  timeout=30  avg_R=20.7
+   >>> NEW BEST: 0/30 goals -> sac_v2_r1_s1_best.zip <<<
+[ 75,000/300,000]  fps=28  train_eps=300  train_goal_rate(last 50)=4%  | EVAL goals=2/30 (7%)  fail=1  timeout=27  avg_R=23.6
+   >>> NEW BEST: 2/30 goals -> sac_v2_r1_s1_best.zip <<<
+[100,000/300,000]  fps=28  train_eps=402  train_goal_rate(last 50)=24%  | EVAL goals=7/30 (23%)  fail=1  timeout=22  avg_R=49.3
+   >>> NEW BEST: 7/30 goals -> sac_v2_r1_s1_best.zip <<<
+[125,000/300,000]  fps=27  train_eps=504  train_goal_rate(last 50)=4%  | EVAL goals=5/30 (17%)  fail=4  timeout=21  avg_R=26.3
+[150,000/300,000]  fps=28  train_eps=609  train_goal_rate(last 50)=36%  | EVAL goals=21/30 (70%)  fail=3  timeout=6  avg_R=137.0
+   >>> NEW BEST: 21/30 goals -> sac_v2_r1_s1_best.zip <<<
+[175,000/300,000]  fps=29  train_eps=734  train_goal_rate(last 50)=66%  | EVAL goals=16/30 (53%)  fail=1  timeout=13  avg_R=122.2
+[200,000/300,000]  fps=30  train_eps=866  train_goal_rate(last 50)=78%  | EVAL goals=26/30 (87%)  fail=0  timeout=4  avg_R=180.7
+   >>> NEW BEST: 26/30 goals -> sac_v2_r1_s1_best.zip <<<
+[225,000/300,000]  fps=31  train_eps=1003  train_goal_rate(last 50)=90%  | EVAL goals=27/30 (90%)  fail=0  timeout=3  avg_R=194.7
+   >>> NEW BEST: 27/30 goals -> sac_v2_r1_s1_best.zip <<<
+[250,000/300,000]  fps=33  train_eps=1143  train_goal_rate(last 50)=90%  | EVAL goals=28/30 (93%)  fail=0  timeout=2  avg_R=198.4
+   >>> NEW BEST: 28/30 goals -> sac_v2_r1_s1_best.zip <<<
+[275,000/300,000]  fps=34  train_eps=1290  train_goal_rate(last 50)=92%  | EVAL goals=30/30 (100%)  fail=0  timeout=0  avg_R=214.3
+   >>> NEW BEST: 30/30 goals -> sac_v2_r1_s1_best.zip <<<
+[300,000/300,000]  fps=36  train_eps=1441  train_goal_rate(last 50)=98%  | EVAL goals=30/30 (100%)  fail=0  timeout=0  avg_R=216.2
+   >>> NEW BEST: 30/30 goals -> sac_v2_r1_s1_best.zip <<<
+
+--- SAVED last -> sac_v2_r1_s1.zip
+--- SAVED best -> sac_v2_r1_s1_best.zip  {'goals': 30, 'fails': 0, 'timeouts': 0, 'episodes': 30, 'goal_rate': 1.0, 'avg_reward': np.float64(216.2096363814756), 'step': 300000}
+
+============================================================
+SAC TEST  -  obs_v2  reward_v1  seed=1  (100 episodes)
+============================================================
+  Success rate :  97.0%  (97/100)
+  Failure rate :   0.0%  (0/100)
+  Timeout rate :   3.0%  (3/100)
+  Avg reward   : 210.00
+CSV (appended to sac_results.csv): 2,1,1,97.0,0.0,3.0,210.00,300000

@@ -28,6 +28,36 @@ Action index mapping
   3: [ 0, -1]   4: [ 0,  0]   5: [ 0, +1]
   6: [+1, -1]   7: [+1,  0]   8: [+1, +1]
 
+Seeding
+--------
+  CFG["seed"] seeds Python, NumPy (which also drives defender spawns) and
+  torch. Override it without editing the file by passing the seed as the
+  first controller argument (Webots: Robot → controllerArgs ["3"]).
+  Save paths contain "{seed}" so runs with different seeds don't
+  overwrite each other.
+
+Checkpoint selection
+---------------------
+  Every eval_interval steps the greedy policy plays eval_episodes episodes
+  on FIXED validation seeds (eval_seed_base + i). The best checkpoint is
+  the one with the most goals; average reward only breaks ties. The
+  validation seeds (5001+) are deliberately different from play_IQ's test
+  seeds (1001-1100) so the final 100-episode test stays unbiased.
+  The global NumPy RNG state is saved and restored around evaluation so
+  evaluation does not change the training run's random stream.
+
+Expert data
+------------
+  expert_path may be one file or a list of files (e.g. the original
+  demos plus DAgger rounds). Each file is processed on its own, so
+  next_obs never crosses a file boundary. If transitions carry
+  "next_obs"/"terminal" keys (DAgger data) those are used directly;
+  otherwise next_obs is rebuilt by shifting within the file and "done"
+  marks terminal frames, exactly as before.
+
+  obs_version must match the data: 1 for data recorded with the default
+  15-dim observation, 2 for data recorded with StrikerRLEnv(obs_version=2).
+
 Dependencies
 ------------
     pip install torch numpy gymnasium
@@ -36,6 +66,8 @@ Dependencies
 from __future__ import annotations
 
 import pickle
+import random
+import sys
 import time
 import warnings
 from copy import deepcopy
@@ -76,9 +108,13 @@ def index_to_action(idx: int) -> np.ndarray:
 # ──────────────────────────────────────────────────────────────────────────────
 
 CFG = dict(
-    expert_path         = "full_data_raw.pkl",
-    save_path           = "full_pureIQ.pt",
-    save_path_best      = "full_pureIQ_best.pt",
+    expert_path         = "full_data_raw.pkl",    # str or list of str
+    obs_version         = 1,                      # must match the expert data
+    seed                = 0,                      # overridden by controller arg 1
+    save_path           = "full_pureIQ_s{seed}.pt",
+    save_path_best      = "full_pureIQ_s{seed}_best.pt",
+    eval_episodes       = 30,                     # fixed validation seeds per eval
+    eval_seed_base      = 5000,                   # val seeds = 5001..5000+eval_episodes
     total_timesteps     = 100_000,
     batch_size          = 256,
     hidden              = [256, 256],
@@ -95,6 +131,26 @@ CFG = dict(
     eval_interval       = 5_000,
     log_window          = 500,
 )
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Seeding
+# ──────────────────────────────────────────────────────────────────────────────
+
+def set_seed(seed: int):
+    random.seed(seed)
+    np.random.seed(seed)      # also drives defender spawns in StrikerRLEnv
+    torch.manual_seed(seed)
+
+
+def resolve_seed() -> int:
+    """Seed from the first controller argument if given, else CFG['seed']."""
+    if len(sys.argv) > 1:
+        try:
+            return int(sys.argv[1])
+        except ValueError:
+            warnings.warn(f"Ignoring non-integer controller arg {sys.argv[1]!r}")
+    return CFG["seed"]
+
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Replay buffer
@@ -171,7 +227,8 @@ def min_q(q1: torch.Tensor, q2: torch.Tensor) -> torch.Tensor:
 # Expert data loader
 # ──────────────────────────────────────────────────────────────────────────────
 
-def load_expert(path: str, device: torch.device):
+def _load_expert_file(path: str):
+    """Load one pickle → (obs, act_idxs, next_obs, dones) as numpy arrays."""
     pkl = Path(path)
     if not pkl.exists():
         raise FileNotFoundError(f"Expert data not found: '{path}'")
@@ -179,16 +236,26 @@ def load_expert(path: str, device: torch.device):
     with open(pkl, "rb") as f:
         raw = pickle.load(f)
 
+    print(f"[Expert] File        : {path}")
     print(f"[Expert] Pickle type : {type(raw)}")
     print(f"[Expert] Length      : {len(raw) if hasattr(raw, '__len__') else 'N/A'}")
     if hasattr(raw, '__len__') and len(raw) > 0:
         print(f"[Expert] First item  : {raw[0]}")
 
     if not hasattr(raw, '__len__') or len(raw) == 0:
-        raise ValueError("full_data.pkl is empty. Re-run record_expert.py.")
+        raise ValueError(f"{path} is empty. Re-run record_expert.py.")
 
     obs      = np.array([d["obs"]    for d in raw], dtype=np.float32)
     act_idxs = np.array([action_to_index(d["action"]) for d in raw], dtype=np.int64)
+
+    # DAgger data stores next_obs and true terminal flags explicitly, because
+    # its segments are not contiguous episodes (shifting would be wrong).
+    if all("next_obs" in d for d in raw):
+        print("[Expert] Using stored 'next_obs' / 'terminal' keys.")
+        next_obs = np.array([d["next_obs"] for d in raw], dtype=np.float32)
+        dones    = np.array([float(d.get("terminal", d.get("done", False)))
+                             for d in raw], dtype=np.float32)
+        return obs, act_idxs, next_obs, dones
 
     if "done" in raw[0]:
         dones = np.array([float(d["done"]) for d in raw], dtype=np.float32)
@@ -207,12 +274,28 @@ def load_expert(path: str, device: torch.device):
 
     next_obs = np.roll(obs, -1, axis=0)
     next_obs[dones.astype(bool)] = obs[dones.astype(bool)]
+    # Never let the last frame of a file wrap around to the first frame
+    next_obs[-1] = obs[-1]
+    dones[-1]    = 1.0
+    return obs, act_idxs, next_obs, dones
+
+
+def load_expert(paths, device: torch.device):
+    if isinstance(paths, (str, Path)):
+        paths = [paths]
+
+    parts    = [_load_expert_file(p) for p in paths]
+    obs      = np.concatenate([p[0] for p in parts])
+    act_idxs = np.concatenate([p[1] for p in parts])
+    next_obs = np.concatenate([p[2] for p in parts])
+    dones    = np.concatenate([p[3] for p in parts])
 
     unique, counts = np.unique(act_idxs, return_counts=True)
     print("[Expert] Action distribution:")
     for u, c in zip(unique, counts):
-        print(f"         idx {u} {ACTION_SET[u]} : {c} ({100*c/len(raw):.1f}%)")
-    print(f"[Expert] {len(raw)} transitions  terminal_frames={int(dones.sum())}")
+        print(f"         idx {u} {ACTION_SET[u]} : {c} ({100*c/len(obs):.1f}%)")
+    print(f"[Expert] {len(obs)} transitions from {len(paths)} file(s)  "
+          f"terminal_frames={int(dones.sum())}")
 
     return (
         torch.as_tensor(obs,            device=device),
@@ -329,15 +412,63 @@ def soft_update(src: nn.Module, tgt: nn.Module, tau: float):
 # Checkpoint helper
 # ──────────────────────────────────────────────────────────────────────────────
 
-def make_checkpoint(q1, q2, obs_dim, hidden, cfg):
+def make_checkpoint(q1, q2, obs_dim, hidden, cfg, seed=None, eval_stats=None):
     return {
-        "q1":         q1.state_dict(),
-        "q2":         q2.state_dict(),
-        "obs_dim":    obs_dim,
-        "n_actions":  N_ACTIONS,
-        "action_set": ACTION_SET,
-        "hidden":     hidden,
-        "cfg":        cfg,
+        "q1":          q1.state_dict(),
+        "q2":          q2.state_dict(),
+        "obs_dim":     obs_dim,
+        "obs_version": cfg["obs_version"],
+        "n_actions":   N_ACTIONS,
+        "action_set":  ACTION_SET,
+        "hidden":      hidden,
+        "cfg":         cfg,
+        "seed":        seed,
+        "eval_stats":  eval_stats,
+    }
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Evaluation on fixed validation seeds
+# ──────────────────────────────────────────────────────────────────────────────
+
+def evaluate_policy(env, q1, q2, n_episodes: int, seed_base: int) -> dict:
+    """
+    Greedy policy on validation seeds seed_base+1 .. seed_base+n_episodes.
+
+    StrikerRLEnv draws defender spawns from NumPy's global RNG, so each
+    episode seeds it (like play_IQ does). The training RNG state is saved
+    first and restored afterwards so evaluation leaves training unchanged.
+    """
+    rng_state = np.random.get_state()
+    goals = fails = timeouts = 0
+    total_reward = 0.0
+
+    for i in range(1, n_episodes + 1):
+        np.random.seed(seed_base + i)
+        obs, _ = env.reset(seed=seed_base + i)
+        while True:
+            with torch.no_grad():
+                obs_t   = torch.as_tensor(obs, dtype=torch.float32).unsqueeze(0)
+                act_idx = min_q(q1(obs_t), q2(obs_t)).argmax(dim=-1).item()
+            obs, r, term, trunc, info = env.step(index_to_action(act_idx))
+            total_reward += r
+            if term or trunc:
+                if info.get("is_success", False):
+                    goals += 1
+                elif term:
+                    fails += 1
+                else:
+                    timeouts += 1
+                break
+
+    np.random.set_state(rng_state)
+    return {
+        "goals":      goals,
+        "fails":      fails,
+        "timeouts":   timeouts,
+        "episodes":   n_episodes,
+        "goal_rate":  goals / n_episodes,
+        "avg_reward": total_reward / n_episodes,
     }
 
 
@@ -353,11 +484,19 @@ def train_iq():
 
     device = torch.device("cpu")
 
+    # ── seeding ──────────────────────────────────────────────────────
+    seed = resolve_seed()
+    set_seed(seed)
+    save_path      = CFG["save_path"].format(seed=seed)
+    save_path_best = CFG["save_path_best"].format(seed=seed)
+    print(f"[Seed] {seed}   → {save_path_best}")
+
     # ── environment ──────────────────────────────────────────────────
     from my_envs.striker_env import StrikerRLEnv
-    env     = StrikerRLEnv()
+    env     = StrikerRLEnv(obs_version=CFG["obs_version"])
     obs_dim = env.observation_space.shape[0]
-    print(f"[Env]  obs_dim={obs_dim}  n_actions={N_ACTIONS}")
+    print(f"[Env]  obs_version={CFG['obs_version']}  obs_dim={obs_dim}  "
+          f"n_actions={N_ACTIONS}")
 
     # ── double Q-networks ─────────────────────────────────────────────
     hidden = CFG["hidden"]
@@ -382,6 +521,11 @@ def train_iq():
 
     # ── expert data ──────────────────────────────────────────────────
     e_obs, e_acts, e_nobs, e_dones = load_expert(CFG["expert_path"], device)
+    if e_obs.shape[1] != obs_dim:
+        raise ValueError(
+            f"Expert obs dim {e_obs.shape[1]} != env obs dim {obs_dim}. "
+            f"Set CFG['obs_version'] to match how the data was recorded."
+        )
 
     # ── replay buffer ────────────────────────────────────────────────
     buf = ReplayBuffer(CFG["buffer_size"], obs_dim)
@@ -390,7 +534,9 @@ def train_iq():
     log_keys = ("iq_loss", "expert_Q", "policy_Q", "expert_br", "entropy")
     logs     = {k: deque(maxlen=CFG["log_window"]) for k in log_keys}
     best_br          = -float("inf")
-    best_eval_score  = -float("inf")
+    best_goals       = -1
+    best_reward      = -float("inf")
+    best_stats       = None
 
     total   = CFG["total_timesteps"]
     bs      = CFG["batch_size"]
@@ -466,22 +612,12 @@ def train_iq():
             if current_br > best_br:
                 best_br = current_br
 
-            eval_score       = 0.0
-            NUM_EVAL_EPISODES = 10
-
-            for _ in range(NUM_EVAL_EPISODES):
-                eval_obs, _ = env.reset()
-                e_done = False
-                while not e_done:
-                    with torch.no_grad():
-                        eval_obs_t   = torch.as_tensor(eval_obs, dtype=torch.float32).unsqueeze(0)
-                        eval_act_idx = min_q(q1(eval_obs_t), q2(eval_obs_t)).argmax(dim=-1).item()
-                    e_action = index_to_action(eval_act_idx)
-                    eval_obs, r, term, trunc, _ = env.step(e_action)
-                    eval_score += r
-                    e_done = term or trunc
-
-            avg_eval_score = eval_score / NUM_EVAL_EPISODES
+            stats = evaluate_policy(
+                env, q1, q2, CFG["eval_episodes"], CFG["eval_seed_base"]
+            )
+            # Evaluation reset the env: start a fresh training episode so the
+            # next stored transition doesn't pair a stale obs with a new state.
+            obs, _ = env.reset()
 
             print(
                 f"[{t:>7,}/{total:,}]  "
@@ -489,26 +625,34 @@ def train_iq():
                 f"IQ={means.get('iq_loss',  0):+.1f}  "
                 f"Q_exp={means.get('expert_Q', 0):+.1f}  "
                 f"br={means.get('expert_br', 0):+.3f}  "
-                f"best_br={best_br:+.3f}  "
-                f"| EVAL SCORE: {avg_eval_score:.1f}  "
-                f"| best_eval={best_eval_score:.1f}"
+                f"| EVAL goals={stats['goals']}/{stats['episodes']} "
+                f"({100*stats['goal_rate']:.0f}%)  "
+                f"fail={stats['fails']}  timeout={stats['timeouts']}  "
+                f"avg_R={stats['avg_reward']:.1f}  "
+                f"| best_goals={max(best_goals, 0)}"
             )
 
-            if avg_eval_score >= best_eval_score:
-                best_eval_score = avg_eval_score
+            # Most goals wins; average reward only breaks ties
+            if (stats["goals"] > best_goals or
+                    (stats["goals"] == best_goals and stats["avg_reward"] > best_reward)):
+                best_goals  = stats["goals"]
+                best_reward = stats["avg_reward"]
+                best_stats  = dict(stats, step=t)
                 torch.save(
-                    make_checkpoint(q1, q2, obs_dim, hidden, CFG),
-                    CFG["save_path_best"]
+                    make_checkpoint(q1, q2, obs_dim, hidden, CFG, seed, best_stats),
+                    save_path_best
                 )
-                print(f"   >>> NEW BEST MODEL SAVED! (High Score: {best_eval_score:.1f}) <<<")
+                print(f"   >>> NEW BEST: {best_goals}/{stats['episodes']} goals "
+                      f"(avg_R={best_reward:.1f}) saved → {save_path_best} <<<")
 
     # ── final save ────────────────────────────────────────────────────
     torch.save(
-        make_checkpoint(q1, q2, obs_dim, hidden, CFG),
-        CFG["save_path"]
+        make_checkpoint(q1, q2, obs_dim, hidden, CFG, seed),
+        save_path
     )
-    print(f"\n--- SAVED last  → {CFG['save_path']} ---")
-    print(f"--- SAVED best  → {CFG['save_path_best']} (best_br={best_br:+.4f}) ---")
+    print(f"\n--- SAVED last  → {save_path} ---")
+    print(f"--- SAVED best  → {save_path_best}  seed={seed}  "
+          f"best={best_stats} ---")
     print("Use the _best checkpoint for play_model.py")
     env.close()
 

@@ -16,6 +16,10 @@ left_motor.setPosition(float('inf'))
 right_motor.setPosition(float('inf'))
 
 striker_node = robot.getFromDef("Striker")
+ball_node    = robot.getFromDef("Ball")     # None in the ball-less world
+
+# What this defender plays against: the ball if there is one, else the striker
+threat_node  = ball_node if ball_node is not None else striker_node
 
 # --- GAME PARAMETERS ---
 MY_GOAL_CENTER = [2.0, 0.0]  
@@ -36,54 +40,47 @@ base_speed_curr = 0.0
 turn_curr = 0.0
 
 while robot.step(timestep) != -1:
-    if striker_node is None: continue
+    if threat_node is None: continue
 
     # Get Sensor Data
     curr_pos = gps.getValues()
-    striker_pos = striker_node.getPosition()
-    striker_compass = striker_node.getOrientation()
+    threat_pos = threat_node.getPosition()
     compass_val = compass.getValues()
     my_heading = math.atan2(compass_val[0], compass_val[1])
 
-    fx = striker_compass[0]   # r00
-    fy = striker_compass[3]   # r10
-
-    #striker_pos[0] += 0.06 * fx
-    #striker_pos[1] += 0.06 * fy
-    
     # --- STRATEGY: CALCULATE DISTANCES AND VECTORS ---
-    # Vector from Striker to Goal
-    vec_bg_x = MY_GOAL_CENTER[0] - striker_pos[0]
-    vec_bg_y = MY_GOAL_CENTER[1] - striker_pos[1]
-    dist_goal_to_striker = math.hypot(vec_bg_x, vec_bg_y)
+    # Vector from the threat (ball or striker) to Goal
+    vec_bg_x = MY_GOAL_CENTER[0] - threat_pos[0]
+    vec_bg_y = MY_GOAL_CENTER[1] - threat_pos[1]
+    dist_goal_to_threat = math.hypot(vec_bg_x, vec_bg_y)
 
-    # Normalize the vector (Direction from Striker pointing towards the Goal)
-    if dist_goal_to_striker < 0.001:
+    # Normalize the vector (Direction from the threat pointing towards the Goal)
+    if dist_goal_to_threat < 0.001:
         dir_bg_x, dir_bg_y = 1.0, 0.0
     else:
-        dir_bg_x = vec_bg_x / dist_goal_to_striker
-        dir_bg_y = vec_bg_y / dist_goal_to_striker  
+        dir_bg_x = vec_bg_x / dist_goal_to_threat
+        dir_bg_y = vec_bg_y / dist_goal_to_threat  
 
     # --- BEHAVIOR STATE MACHINE ---
     is_chasing = False
 
-    if (dist_goal_to_striker < 1.5 and striker_pos[0] > curr_pos[0]) or dist_goal_to_striker < 1.0:
-        target_x = striker_pos[0]
-        target_y = striker_pos[1]
+    if (dist_goal_to_threat < 1.5 and threat_pos[0] > curr_pos[0]) or dist_goal_to_threat < 1.0:
+        target_x = threat_pos[0]
+        target_y = threat_pos[1]
         is_chasing = True
 
-    elif dist_goal_to_striker < 2.0:
+    elif dist_goal_to_threat < 2.0:
         # STATE 2: LATERAL CONTAINMENT (The Wall)
         # Anchor the depth 2.0m away from the goal center.
         # Purely mirror the Y movement to slide laterally and block the lane.
-        target_x = striker_pos[0] + 0.3
-        target_y = max(min(striker_pos[1], 1.3), -1.3)
+        target_x = threat_pos[0] + 0.3
+        target_y = max(min(threat_pos[1], 1.3), -1.3)
 
-    elif dist_goal_to_striker <= 3.0:
+    elif dist_goal_to_threat <= 3.0:
         # STATE 3: MAN-MARKING 
-        # Stay exactly MARKING_DIST away from the striker.
-        target_x = striker_pos[0] + (dir_bg_x * MARKING_DIST)
-        target_y = striker_pos[1] + (dir_bg_y * MARKING_DIST)
+        # Stay exactly MARKING_DIST away from the threat.
+        target_x = threat_pos[0] + (dir_bg_x * MARKING_DIST)
+        target_y = threat_pos[1] + (dir_bg_y * MARKING_DIST)
 
     else:
         # STATE 4: HOLD THE LINE 
@@ -96,19 +93,19 @@ while robot.step(timestep) != -1:
     dist_to_target = math.hypot(dx, dy)
 
     angle_to_spot = math.atan2(dy, dx)
-    angle_to_striker = math.atan2(striker_pos[1] - curr_pos[1], striker_pos[0] - curr_pos[0])
+    angle_to_threat = math.atan2(threat_pos[1] - curr_pos[1], threat_pos[0] - curr_pos[0])
 
     # === HYBRID BEHAVIOR CORE LOGIC ===
     if dist_to_target > 0.15 or is_chasing:
         # 1. RECOVERY SPRINT: We are out of position or tackling!
-        # Stop looking at the striker. Look exactly at the waypoint and drive there fast.
+        # Stop looking at the threat. Look exactly at the waypoint and drive there fast.
         target_angle = angle_to_spot
         base_speed = LINEAR_SPEED
             
     else:
         # 2. JOCKEY MODE: We are in the pocket!
-        # Lock eyes on the striker and use forward/reverse to hold the gap.
-        target_angle = angle_to_striker
+        # Lock eyes on the threat and use forward/reverse to hold the gap.
+        target_angle = angle_to_threat
         
         if dist_to_target < 0.05:
             base_speed = 0.0

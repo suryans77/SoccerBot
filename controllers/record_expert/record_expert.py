@@ -62,6 +62,16 @@ import sys
 import numpy as np
 from controller import Keyboard
 from my_envs.striker_env import StrikerRLEnv
+from my_envs.striker_env import MIRROR_OBS_INDICES as _MIRROR_BY_VERSION
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Observation version: 1 = original 15-dim (layout above),
+#                      2 = 19-dim (see striker_env.py docstring).
+# v1 and v2 data must not be mixed: record v2 into fresh files (move or
+# rename the existing full_data*.pkl first, or this script resumes them).
+# ──────────────────────────────────────────────────────────────────────────────
+
+OBS_VERSION = 1
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Paths
@@ -74,7 +84,7 @@ AUTOSAVE_PATH = "full_data_autosave.pkl"
 # Obs indices that get sign-flipped when mirroring across the x-axis
 # ──────────────────────────────────────────────────────────────────────────────
 
-MIRROR_OBS_INDICES = [1, 4, 6, 9, 11, 14]
+MIRROR_OBS_INDICES = _MIRROR_BY_VERSION[OBS_VERSION]
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -169,7 +179,7 @@ def save_data(data: list[dict], path: str, label: str = ""):
 # ──────────────────────────────────────────────────────────────────────────────
 
 def record_data():
-    env      = StrikerRLEnv()
+    env      = StrikerRLEnv(obs_version=OBS_VERSION)
     keyboard = Keyboard()
     keyboard.enable(env.timestep)
 
